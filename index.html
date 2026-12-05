@@ -3217,6 +3217,48 @@
          })
          .join("");
      }
+// --- Panel 4: Emergency Contacts ---
+     function renderContactsPanel() {
+       const container = document.getElementById("contactsListContainer");
+       const dirtyHint = document.getElementById("contactsDirtyHint");
+       const addBtn = document.getElementById("addContactToggleBtn");
+
+       if (state.contactsDirty) {
+         dirtyHint.classList.remove("hidden");
+       } else {
+         dirtyHint.classList.add("hidden");
+       }
+
+       addBtn.disabled = state.contacts.length >= 5;
+
+       if (!state.contacts || state.contacts.length === 0) {
+         container.innerHTML =
+           '<div class="empty-state" style="padding: 16px;">Chưa có số khẩn cấp nào. Bấm <strong>"+ Thêm số"</strong> để cài đặt ít nhất 1 số nhận SMS cảnh báo.</div>';
+         return;
+       }
+
+       container.innerHTML = state.contacts
+         .map((c, idx) => {
+           const phone =
+             c[state.contactPhoneKey] || c.phone || c.phoneNumber || "";
+           const name = c.name || `Người thân #${idx + 1}`;
+           return `
+           <div class="contact-item">
+             <div class="contact-info">
+               <strong>${escapeHtml(name)}</strong>
+               <span>${escapeHtml(phone)}</span>
+             </div>
+             <div class="contact-right">
+               ${getSyncBadgeHtml(c.sync || (state.contactsDirty ? "PENDING" : "SYNCED"))}
+               <button type="button" class="btn btn-secondary btn-sm" data-contact-action="edit" data-index="${idx}">Sửa</button>
+               <button type="button" class="btn btn-secondary btn-sm" data-contact-action="delete" data-index="${idx}" style="color: var(--crimson-text);">Xóa</button>
+             </div>
+           </div>
+         `;
+         })
+         .join("");
+     }
+
         // ========================================================================
         // 8. INTERACTIVE ACTIONS (Commands, Incidents Ack/Resolve/Detail, Contacts)
         // ========================================================================
