@@ -1677,10 +1677,62 @@
         }
       }
 
+      function pickValidTime(...candidates) {
+        for (const val of candidates) {
+          if (val === null || val === undefined || val === '') continue;
+          const ms = typeof val === 'number' ? (val < 1e12 ? val * 1000 : val) : val;
+          const d = new Date(ms);
+          if (!Number.isNaN(d.getTime()) && d.getFullYear() >= 2020) return d;
+        }
+        return null;
+      }
+
+      function getIncidentTime(inc) {
+        if (!inc) return null;
+        return pickValidTime(
+          inc.occurredAt,
+          inc.detectedAt,
+          inc.triggeredAt,
+          inc.createdAt,
+          inc.startedAt,
+          inc.openedAt,
+          inc.timestamp,
+          inc.occurred_at,
+          inc.detected_at,
+          inc.triggered_at,
+          inc.created_at,
+          inc.updatedAt
+        );
+      }
+
+      function getAckedTime(inc) {
+        if (!inc) return null;
+        return pickValidTime(inc.ackedAt, inc.acknowledgedAt, inc.acked_at, inc.acknowledged_at);
+      }
+
+      function getResolvedTime(inc) {
+        if (!inc) return null;
+        return pickValidTime(inc.resolvedAt, inc.resolved_at, inc.closedAt);
+      }
+
+      function getCancelledTime(inc) {
+        if (!inc) return null;
+        return pickValidTime(inc.cancelledAt, inc.canceledAt, inc.cancelled_at, inc.canceled_at);
+      }
+
+      function getCoords(obj) {
+        if (!obj) return null;
+        const lat = obj.lat ?? obj.latitude ?? obj.gpsLat ?? (obj.gps && obj.gps.lat);
+        const lng = obj.lng ?? obj.lon ?? obj.longitude ?? obj.gpsLon ?? obj.gpsLng ?? (obj.gps && (obj.gps.lon ?? obj.gps.lng));
+        if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
+          return { lat, lng };
+        }
+        return null;
+      }
+
       function formatDateTime(isoStr) {
-        if (!isoStr) return '--';
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return String(isoStr);
+        const d = isoStr instanceof Date ? isoStr : pickValidTime(isoStr);
+        if (!d) return '--';
         return d.toLocaleString('vi-VN', {
           hour: '2-digit',
           minute: '2-digit',
@@ -1688,13 +1740,13 @@
           day: '2-digit',
           month: '2-digit',
           year: 'numeric',
+          hour12: false,
         });
       }
 
       function formatRelativeTime(isoStr) {
-        if (!isoStr) return 'Chưa có dữ liệu';
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return String(isoStr);
+        const d = isoStr instanceof Date ? isoStr : pickValidTime(isoStr);
+        if (!d) return 'Chưa có dữ liệu';
         const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
         if (diffSec < 10) return 'Vừa xong';
         if (diffSec < 60) return `${diffSec} giây trước`;
@@ -1708,7 +1760,8 @@
       function formatIncidentType(type) {
         const t = String(type || '').toUpperCase();
         if (t === 'FALL') return 'Phát hiện té ngã';
-        if (t === 'SOS') return 'Nút bấm khẩn cấp SOS';
+        if (t === 'SOS' || t === 'HELP_REQUEST') return 'Nút bấm khẩn cấp SOS';
+        if (t === 'FALL_CANCEL') return 'Đã hủy cảnh báo té ngã';
         return type || 'Cảnh báo sự cố';
       }
 
@@ -2182,15 +2235,27 @@
       }
 
       // --- Panel 1: Device Status ---
+    // --- Panel 1: Device Status ---
       function renderDevicePanel() {
         const d = state.device || {};
-        const devId = d.deviceId || d.id || 'esp_a1b2c3d4e5f6';
-        const isOnline = Boolean(d.online ?? d.isOnline ?? false);
+        const devId = d.deviceId || d.device_id || d.id || '--';
+        const isOnline = typeof d.online === 'boolean'
+          ? d.online
+          : typeof d.isOnline === 'boolean'
+          ? d.isOnline
+          : String(d.status || '').toLowerCase() === 'online';
         const battery = d.battery ?? d.batteryLevel ?? d.batteryPercent;
         const signal = d.signal ?? d.rssi ?? d.csq ?? d.signalStrength;
-        const imuOk = d.imuOk;
-        const gpsFix = d.gpsFix;
-        const lastHb = d.lastHeartbeat || d.lastSeen || d.updatedAt;
+        const imuOk = d.imuOk ?? d.imu_ok;
+        const gpsFix = d.gpsFix ?? d.gps_fix;
+        const lastHb = pickValidTime(
+          d.lastHeartbeat,
+          d.lastHeartbeatAt,
+          d.lastSeen,
+          d.lastSeenAt,
+          d.heartbeatAt,
+          d.updatedAt
+        );
 
         document.getElementById('headerDeviceLabel').textContent = `Thiết bị: ${devId}`;
         document.getElementById('deviceIdSubtitle').textContent = `Mã thiết bị: ${devId}`;
@@ -2238,14 +2303,14 @@
           if (typeof signal === 'number') {
             sigValEl.textContent = signal < 0 ? `${signal} dBm` : `CSQ ${signal}`;
             const good = signal < 0 ? signal >= -85 : signal >= 12;
-            sigSubEl.textContent = good ? 'Tín hiệu 4G ổn định' : 'Tín hiệu 4G yếu';
+            sigSubEl.textContent = good ? 'Tín hiệu ổn định' : 'Tín hiệu yếu';
           } else {
             sigValEl.textContent = String(signal);
-            sigSubEl.textContent = 'Module SIM 4G';
+            sigSubEl.textContent = 'Kết nối thiết bị';
           }
         } else {
           sigValEl.textContent = isOnline ? '4G LTE' : '--';
-          sigSubEl.textContent = isOnline ? 'Đã kết nối mạng di động' : 'Chưa có dữ liệu sóng';
+          sigSubEl.textContent = isOnline ? 'Đã kết nối mạng' : 'Chưa có dữ liệu sóng';
         }
 
         // IMU Sensor
@@ -2291,7 +2356,7 @@
         state.historyLayer = window.L.layerGroup().addTo(state.map);
       }
 
-      function renderLocationPanel() {
+     function renderLocationPanel() {
         initLeafletMap();
 
         const loc = state.latestLocation;
@@ -2299,9 +2364,27 @@
         const subEl = document.getElementById('locationUpdatedSubtitle');
         const gmapsLink = document.getElementById('googleMapsLink');
 
-        const validHistory = (state.locationHistory || []).filter(
-          (p) => p && typeof p.lat === 'number' && typeof p.lng === 'number'
-        );
+        const validHistory = (state.locationHistory || [])
+          .map((p) => {
+            const c = getCoords(p);
+            return c
+              ? {
+                  lat: c.lat,
+                  lng: c.lng,
+                  time: pickValidTime(p.timestamp, p.recordedAt, p.capturedAt, p.createdAt, p.updatedAt),
+                }
+              : null;
+          })
+          .filter(Boolean);
+
+        const latestCoords = getCoords(loc);
+        const latestTime = loc
+          ? pickValidTime(loc.timestamp, loc.recordedAt, loc.capturedAt, loc.createdAt, loc.updatedAt)
+          : null;
+
+        const target = latestCoords
+          ? { lat: latestCoords.lat, lng: latestCoords.lng, time: latestTime }
+          : validHistory[validHistory.length - 1] || null;
 
         if (state.map && state.historyLayer) {
           state.historyLayer.clearLayers();
@@ -2327,32 +2410,27 @@
                 fillOpacity: 0.9,
                 weight: 2,
               })
-                .bindPopup(`Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.timestamp || pt.createdAt)}`)
+                .bindPopup(`Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.time)}`)
                 .addTo(state.historyLayer);
             });
           }
-
-          const target =
-            loc && typeof loc.lat === 'number' && typeof loc.lng === 'number'
-              ? loc
-              : validHistory[validHistory.length - 1];
 
           if (target) {
             const pos = [target.lat, target.lng];
             state.latestMarker = window.L.marker(pos)
               .addTo(state.map)
               .bindPopup(
-                `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.timestamp || target.updatedAt || target.createdAt)}`
+                `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.time)}`
               );
             state.map.setView(pos, 16);
           }
         }
 
-        if (loc && typeof loc.lat === 'number' && typeof loc.lng === 'number') {
-          const latStr = loc.lat.toFixed(6);
-          const lngStr = loc.lng.toFixed(6);
+        if (target) {
+          const latStr = target.lat.toFixed(6);
+          const lngStr = target.lng.toFixed(6);
           coordsEl.textContent = `${latStr}, ${lngStr}`;
-          subEl.textContent = `Cập nhật ${formatRelativeTime(loc.timestamp || loc.updatedAt || loc.createdAt)}`;
+          subEl.textContent = `Cập nhật ${formatRelativeTime(target.time)}`;
           gmapsLink.href = `https://www.google.com/maps?q=${latStr},${lngStr}`;
         } else {
           coordsEl.textContent = 'Chưa có tọa độ GPS';
@@ -2380,11 +2458,13 @@
                 ? 'Yêu cầu cập nhật vị trí GPS'
                 : escapeHtml(cmd.action || 'Lệnh hệ thống');
 
+            const cmdTime = pickValidTime(cmd.createdAt, cmd.sentAt, cmd.timestamp, cmd.created_at);
+
             return `
               <div class="command-item">
                 <div>
                   <strong>${label}</strong>
-                  <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmd.createdAt)}</div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmdTime)}</div>
                 </div>
                 <span class="badge ${badgeCls}"><span class="badge-dot"></span>${escapeHtml(st)}</span>
               </div>
@@ -2393,7 +2473,7 @@
           .join('');
       }
 
-      // --- Emergency Alert Banner (OPEN Incidents) ---
+// --- Emergency Alert Banner (OPEN Incidents) ---
       function renderEmergencyBanner() {
         const openIncidents = (state.incidents || []).filter(
           (i) => String(i.status || '').toUpperCase() === 'OPEN'
@@ -2407,15 +2487,15 @@
           mobileBadge.classList.remove('hidden');
 
           const topInc = openIncidents[0];
-          const coords =
-            typeof topInc.lat === 'number' && typeof topInc.lng === 'number'
-              ? `${topInc.lat.toFixed(5)}, ${topInc.lng.toFixed(5)}`
-              : 'Đang lấy tọa độ GPS';
+          const pos = getCoords(topInc);
+          const coords = pos
+            ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+            : 'Đang lấy tọa độ GPS';
 
           document.getElementById('emergencyBannerTitle').textContent =
             `CẢNH BÁO KHẨN CẤP (${openIncidents.length}): ${formatIncidentType(topInc.type)}!`;
           document.getElementById('emergencyBannerMeta').textContent =
-            `Thời gian: ${formatDateTime(topInc.createdAt)} • Tọa độ: ${coords}`;
+            `Thời gian: ${formatDateTime(getIncidentTime(topInc))} • Tọa độ: ${coords}`;
 
           banner.dataset.incidentId = topInc.id;
           banner.classList.remove('hidden');
@@ -2447,10 +2527,10 @@
             const isOpen = st === 'OPEN';
             const canAck = st === 'OPEN';
             const canResolve = st === 'OPEN' || st === 'ACKED';
-            const coords =
-              typeof inc.lat === 'number' && typeof inc.lng === 'number'
-                ? `${inc.lat.toFixed(5)}, ${inc.lng.toFixed(5)}`
-                : 'Không có tọa độ';
+            const pos = getCoords(inc);
+            const coords = pos
+              ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+              : 'Không có tọa độ';
 
             return `
               <div class="incident-row ${isOpen ? 'is-open' : ''}" data-incident-id="${escapeHtml(inc.id)}">
@@ -2460,7 +2540,7 @@
                     ${getStatusBadgeHtml(st)}
                   </div>
                   <div class="incident-row-sub">
-                    Thời gian: <strong>${formatDateTime(inc.createdAt)}</strong> • Tọa độ: ${escapeHtml(coords)}
+                    Thời gian: <strong>${formatDateTime(getIncidentTime(inc))}</strong> • Tọa độ: ${escapeHtml(coords)}
                   </div>
                 </div>
                 <div class="incident-row-actions">
@@ -2627,11 +2707,14 @@
             body.innerHTML = '<div class="error-box">Không tìm thấy thông tin sự cố này.</div>';
             return;
           }
-
-          const st = String(detail.status || '').toUpperCase();
-          const hasCoords = typeof detail.lat === 'number' && typeof detail.lng === 'number';
-          const coordsText = hasCoords ? `${detail.lat.toFixed(6)}, ${detail.lng.toFixed(6)}` : 'Chưa có tọa độ GPS';
-          const smsList = detail.smsDeliveries || detail.sms || detail.notifications || [];
+const st = String(detail.status || '').toUpperCase();
+          const pos = getCoords(detail);
+          const coordsText = pos ? `${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}` : 'Chưa có tọa độ GPS';
+          const smsList = detail.smsDeliveries || detail.smsLogs || detail.sms || detail.notifications || [];
+          const occurredTime = getIncidentTime(detail);
+          const ackedTime = getAckedTime(detail);
+          const resolvedTime = getResolvedTime(detail);
+          const cancelledTime = getCancelledTime(detail);
 
           body.innerHTML = `
             <dl class="detail-kv">
@@ -2645,20 +2728,26 @@
               <dd>${getStatusBadgeHtml(st)}</dd>
 
               <dt>Thời điểm xảy ra:</dt>
-              <dd>${formatDateTime(detail.createdAt)}</dd>
+              <dd>${formatDateTime(occurredTime)}</dd>
 
               <dt>Đã xác nhận lúc:</dt>
-              <dd>${detail.ackedAt ? formatDateTime(detail.ackedAt) : '--'}</dd>
+              <dd>${ackedTime ? formatDateTime(ackedTime) : '--'}</dd>
 
               <dt>Đã xử lý lúc:</dt>
-              <dd>${detail.resolvedAt ? formatDateTime(detail.resolvedAt) : '--'}</dd>
+              <dd>${resolvedTime ? formatDateTime(resolvedTime) : '--'}</dd>
+
+              ${
+                cancelledTime
+                  ? `<dt>Đã hủy lúc:</dt><dd>${formatDateTime(cancelledTime)}</dd>`
+                  : ''
+              }
 
               <dt>Vị trí GPS:</dt>
               <dd>
                 ${escapeHtml(coordsText)}
                 ${
-                  hasCoords
-                    ? ` — <a href="https://www.google.com/maps?q=${detail.lat},${detail.lng}" target="_blank" rel="noopener noreferrer">Xem bản đồ ↗</a>`
+                  pos
+                    ? ` — <a href="https://www.google.com/maps?q=${pos.lat},${pos.lng}" target="_blank" rel="noopener noreferrer">Xem bản đồ ↗</a>`
                     : ''
                 }
               </dd>
@@ -2671,9 +2760,9 @@
                   smsList.length > 0
                     ? smsList
                         .map((item) => {
-                          const sStatus = String(item.status || 'SENT').toUpperCase();
+                          const sStatus = String(item.status || (item.success === true ? 'SENT' : item.success === false ? 'FAILED' : 'SENT')).toUpperCase();
                           const badgeCls =
-                            sStatus === 'DELIVERED' || sStatus === 'SENT'
+                            sStatus === 'DELIVERED' || sStatus === 'SENT' || sStatus === 'SUCCESS'
                               ? 'badge-emerald'
                               : sStatus === 'FAILED'
                               ? 'badge-crimson'
