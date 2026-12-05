@@ -2986,228 +2986,237 @@
           state.map = window.L.map("wearableMap", {
             zoomControl: true,
           }).setView(defaultCenter, 15);
-          window.L.tileLayer(
-            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            {
-              maxZoom: 19,
-              attribution: "&copy; OpenStreetMap",
-            },
-          ).addTo(state.map);
+         window.L.tileLayer(
+  "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap",
+  },
+).addTo(state.map);
           state.historyLayer = window.L.layerGroup().addTo(state.map);
         }
 
-        function renderLocationPanel() {
-          initLeafletMap();
+     function renderLocationPanel() {
+       initLeafletMap();
 
-          const loc = state.latestLocation;
-          const coordsEl = document.getElementById("latestCoordsText");
-          const subEl = document.getElementById("locationUpdatedSubtitle");
-          const gmapsLink = document.getElementById("googleMapsLink");
+       const loc = state.latestLocation;
+       const coordsEl = document.getElementById("latestCoordsText");
+       const subEl = document.getElementById("locationUpdatedSubtitle");
+       const gmapsLink = document.getElementById("googleMapsLink");
 
-const validHistory = (state.locationHistory || [])
-  .map((p) => {
-    const c = getCoords(p);
-    return c
-      ? { lat: c.lat, lng: c.lng, time: pickValidTime(p.at, p.timestamp, p.createdAt) }
-      : null;
-  })
-  .filter(Boolean);
+       const validHistory = (state.locationHistory || [])
+         .map((p) => {
+           const c = getCoords(p);
+           return c
+             ? {
+                 lat: c.lat,
+                 lng: c.lng,
+                 time: pickValidTime(p.at, p.timestamp, p.createdAt),
+               }
+             : null;
+         })
+         .filter(Boolean);
 
-const latestCoords = getCoords(loc);
-const latestTime = loc ? pickValidTime(loc.at, loc.timestamp, loc.createdAt) : null;
+       const latestCoords = getCoords(loc);
+       const latestTime = loc
+         ? pickValidTime(loc.at, loc.timestamp, loc.createdAt)
+         : null;
 
-          const target = latestCoords
-            ? { lat: latestCoords.lat, lng: latestCoords.lng, time: latestTime }
-            : validHistory[validHistory.length - 1] || null;
+       const target = latestCoords
+         ? { lat: latestCoords.lat, lng: latestCoords.lng, time: latestTime }
+         : validHistory[validHistory.length - 1] || null;
 
-          if (state.map && state.historyLayer) {
-            state.historyLayer.clearLayers();
-            if (state.latestMarker) {
-              state.map.removeLayer(state.latestMarker);
-              state.latestMarker = null;
-            }
+       if (state.map && state.historyLayer) {
+         state.historyLayer.clearLayers();
+         if (state.latestMarker) {
+           state.map.removeLayer(state.latestMarker);
+           state.latestMarker = null;
+         }
 
-            if (validHistory.length > 1) {
-              const latLngs = validHistory.map((p) => [p.lat, p.lng]);
-              window.L.polyline(latLngs, {
-                color: "#0284c7",
-                weight: 3.5,
-                opacity: 0.75,
-                dashArray: "6, 6",
-              }).addTo(state.historyLayer);
+         if (validHistory.length > 1) {
+           const latLngs = validHistory.map((p) => [p.lat, p.lng]);
+           window.L.polyline(latLngs, {
+             color: "#0284c7",
+             weight: 3.5,
+             opacity: 0.75,
+             dashArray: "6, 6",
+           }).addTo(state.historyLayer);
 
-              validHistory.slice(0, -1).forEach((pt, i) => {
-                window.L.circleMarker([pt.lat, pt.lng], {
-                  radius: 5,
-                  color: "#0369a1",
-                  fillColor: "#38bdf8",
-                  fillOpacity: 0.9,
-                  weight: 2,
-                })
-                  .bindPopup(
-                    `Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.time)}`,
-                  )
-                  .addTo(state.historyLayer);
-              });
-            }
+           validHistory.slice(0, -1).forEach((pt, i) => {
+             window.L.circleMarker([pt.lat, pt.lng], {
+               radius: 5,
+               color: "#0369a1",
+               fillColor: "#38bdf8",
+               fillOpacity: 0.9,
+               weight: 2,
+             })
+               .bindPopup(
+                 `Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.time)}`,
+               )
+               .addTo(state.historyLayer);
+           });
+         }
 
-            if (target) {
-              const pos = [target.lat, target.lng];
-              state.latestMarker = window.L.marker(pos)
-                .addTo(state.map)
-                .bindPopup(
-                  `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.time)}`,
-                );
-              state.map.setView(pos, 16);
-            }
-          }
+         if (target) {
+           const pos = [target.lat, target.lng];
+           state.latestMarker = window.L.marker(pos)
+             .addTo(state.map)
+             .bindPopup(
+               `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.time)}`,
+             );
+           state.map.setView(pos, 16);
+         }
+       }
 
-          if (target) {
-            const latStr = target.lat.toFixed(6);
-            const lngStr = target.lng.toFixed(6);
-            coordsEl.textContent = `${latStr}, ${lngStr}`;
-            subEl.textContent = `Cập nhật ${formatRelativeTime(target.time)}`;
-            gmapsLink.href = `https://www.google.com/maps?q=${latStr},${lngStr}`;
-          } else {
-            coordsEl.textContent = "Chưa có tọa độ GPS";
-            subEl.textContent =
-              'Bấm "Cập nhật vị trí ngay" để yêu cầu thiết bị gửi tọa độ';
-            gmapsLink.href = "https://www.google.com/maps";
-          }
+       if (target) {
+         const latStr = target.lat.toFixed(6);
+         const lngStr = target.lng.toFixed(6);
+         coordsEl.textContent = `${latStr}, ${lngStr}`;
+         subEl.textContent = `Cập nhật ${formatRelativeTime(target.time)}`;
+         gmapsLink.href = `https://www.google.com/maps?q=${latStr},${lngStr}`;
+       } else {
+         coordsEl.textContent = "Chưa có tọa độ GPS";
+         subEl.textContent =
+           'Bấm "Cập nhật vị trí ngay" để yêu cầu thiết bị gửi tọa độ';
+         gmapsLink.href = "https://www.google.com/maps";
+       }
 
-          // Render recent commands
-          const cmdContainer = document.getElementById("commandsListContainer");
-          if (!state.commands || state.commands.length === 0) {
-cmdContainer.innerHTML = state.commands
-            .slice(0, 5)
-            .map((cmd) => {
-              const st = String(cmd.status || "PENDING").toUpperCase();
-              let badgeCls = "badge-amber";
-              if (
-                st === "OK" ||
-                st === "COMPLETED" ||
-                st === "ACKED" ||
-                st === "SUCCESS"
-              )
-                badgeCls = "badge-emerald";
-              if (st === "EXPIRED" || st === "FAILED" || st === "TIMEOUT")
-                badgeCls = "badge-crimson";
+       // Render recent commands
+       const cmdContainer = document.getElementById("commandsListContainer");
+       if (!state.commands || state.commands.length === 0) {
+         cmdContainer.innerHTML =
+           '<div class="empty-state" style="padding: 12px;">Chưa có lệnh điều khiển nào được gửi</div>';
+         return;
+       }
 
-              const act = String(cmd.action || "").toUpperCase();
-              const label =
-                act === "REQUEST_LOCATION"
-                  ? "Yêu cầu cập nhật vị trí GPS"
-                  : act === "REBOOT"
-                    ? "Khởi động lại thiết bị"
-                    : escapeHtml(cmd.action || "Lệnh hệ thống");
+       cmdContainer.innerHTML = state.commands
+         .slice(0, 5)
+         .map((cmd) => {
+           const st = String(cmd.status || "PENDING").toUpperCase();
+           let badgeCls = "badge-amber";
+           if (
+             st === "OK" ||
+             st === "COMPLETED" ||
+             st === "ACKED" ||
+             st === "SUCCESS"
+           )
+             badgeCls = "badge-emerald";
+           if (st === "EXPIRED" || st === "FAILED" || st === "TIMEOUT")
+             badgeCls = "badge-crimson";
 
-              return `
-                <div class="command-item">
-                  <div>
-                    <strong>${label}</strong>
-                    <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmd.createdAt)}</div>
-                  </div>
-                  <span class="badge ${badgeCls}"><span class="badge-dot"></span>${escapeHtml(st)}</span>
-                </div>
-              `;
-            })
-            .join("");
-        }
+           const act = String(cmd.action || "").toUpperCase();
+           const label =
+             act === "REQUEST_LOCATION"
+               ? "Yêu cầu cập nhật vị trí GPS"
+               : act === "REBOOT"
+                 ? "Khởi động lại thiết bị"
+                 : escapeHtml(cmd.action || "Lệnh hệ thống");
 
-        // --- Emergency Alert Banner (OPEN Incidents) ---
-        function renderEmergencyBanner() {
-          const openIncidents = (state.incidents || []).filter(
-            (i) => String(i.status || "").toUpperCase() === "OPEN",
-          );
+           return `
+             <div class="command-item">
+               <div>
+                 <strong>${label}</strong>
+                 <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmd.createdAt)}</div>
+               </div>
+               <span class="badge ${badgeCls}"><span class="badge-dot"></span>${escapeHtml(st)}</span>
+             </div>
+           `;
+         })
+         .join("");
+     }
 
-          const banner = document.getElementById("emergencyBanner");
-          const mobileBadge = document.getElementById("mobileIncidentBadge");
+     // --- Emergency Alert Banner (OPEN Incidents) ---
+     function renderEmergencyBanner() {
+       const openIncidents = (state.incidents || []).filter(
+         (i) => String(i.status || "").toUpperCase() === "OPEN",
+       );
 
-          if (openIncidents.length > 0) {
-            mobileBadge.textContent = String(openIncidents.length);
-            mobileBadge.classList.remove("hidden");
+       const banner = document.getElementById("emergencyBanner");
+       const mobileBadge = document.getElementById("mobileIncidentBadge");
 
-            const topInc = openIncidents[0];
-            const pos = getCoords(topInc);
-            const coords = pos
-              ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
-              : "Đang lấy tọa độ GPS";
+       if (openIncidents.length > 0) {
+         mobileBadge.textContent = String(openIncidents.length);
+         mobileBadge.classList.remove("hidden");
 
-            document.getElementById("emergencyBannerTitle").textContent =
-              `CẢNH BÁO KHẨN CẤP (${openIncidents.length}): ${formatIncidentType(topInc.type)}!`;
-            document.getElementById("emergencyBannerMeta").textContent =
-              `Thời gian: ${formatDateTime(getIncidentTime(topInc))} • Tọa độ: ${coords}`;
+         const topInc = openIncidents[0];
+         const pos = getCoords(topInc);
+         const coords = pos
+           ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+           : "Đang lấy tọa độ GPS";
 
-            banner.dataset.incidentId = topInc.id;
-            banner.classList.remove("hidden");
-          } else {
-            mobileBadge.classList.add("hidden");
-            banner.classList.add("hidden");
-            delete banner.dataset.incidentId;
-          }
-        }
+         document.getElementById("emergencyBannerTitle").textContent =
+           `CẢNH BÁO KHẨN CẤP (${openIncidents.length}): ${formatIncidentType(topInc.type)}!`;
+         document.getElementById("emergencyBannerMeta").textContent =
+           `Thời gian: ${formatDateTime(getIncidentTime(topInc))} • Tọa độ: ${coords}`;
 
-        // --- Panel 3: Incidents List ---
-        function renderIncidentsPanel() {
-          const container = document.getElementById("incidentsListContainer");
-          const filter = state.incidentFilter;
+         banner.dataset.incidentId = topInc.id;
+         banner.classList.remove("hidden");
+       } else {
+         mobileBadge.classList.add("hidden");
+         banner.classList.add("hidden");
+         delete banner.dataset.incidentId;
+       }
+     }
 
-          const filtered = (state.incidents || []).filter((inc) => {
-            if (filter === "ALL") return true;
-            const st = String(inc.status || "").toUpperCase();
-            if (filter === "ACKNOWLEDGED")
-              return st === "ACKNOWLEDGED" || st === "ACKED";
-            return st === filter;
-          });
+     // --- Panel 3: Incidents List ---
+     function renderIncidentsPanel() {
+       const container = document.getElementById("incidentsListContainer");
+       const filter = state.incidentFilter;
 
-          if (filtered.length === 0) {
-            container.innerHTML = `<div class="empty-state">Không có sự cố nào ở trạng thái "${escapeHtml(filter === "ALL" ? "Tất cả" : filter)}".</div>`;
-            return;
-          }
+       const filtered = (state.incidents || []).filter((inc) => {
+         if (filter === "ALL") return true;
+         const st = String(inc.status || "").toUpperCase();
+         if (filter === "ACKNOWLEDGED")
+           return st === "ACKNOWLEDGED" || st === "ACKED";
+         return st === filter;
+       });
 
-          container.innerHTML = filtered
-            .map((inc) => {
-              const st = String(inc.status || "").toUpperCase();
-              const isOpen = st === "OPEN";
-              const canAck = st === "OPEN";
-              const canResolve =
-                st === "OPEN" || st === "ACKNOWLEDGED" || st === "ACKED";
-              const pos = getCoords(inc);
-              const coords = pos
-                ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
-                : "Không có tọa độ";
+       if (filtered.length === 0) {
+         container.innerHTML = `<div class="empty-state">Không có sự cố nào ở trạng thái "${escapeHtml(filter === "ALL" ? "Tất cả" : filter)}".</div>`;
+         return;
+       }
 
-              return `
-                <div class="incident-row ${isOpen ? "is-open" : ""}" data-incident-id="${escapeHtml(inc.id)}">
-                  <div class="incident-row-main">
-                    <div class="incident-row-title">
-                      <span>${escapeHtml(formatIncidentType(inc.type))}</span>
-                      ${getStatusBadgeHtml(st)}
-                    </div>
-                    <div class="incident-row-sub">
-                      Thời gian: <strong>${formatDateTime(getIncidentTime(inc))}</strong> • Tọa độ: ${escapeHtml(coords)}
-                    </div>
-                  </div>
-                  <div class="incident-row-actions">
-                    ${
-                      canAck
-                        ? `<button type="button" class="btn btn-amber btn-sm" data-action="ack" data-id="${escapeHtml(inc.id)}">Xác nhận tin</button>`
-                        : ""
-                    }
-                    ${
-                      canResolve
-                        ? `<button type="button" class="btn btn-emerald btn-sm" data-action="resolve" data-id="${escapeHtml(inc.id)}">Đã xử lý</button>`
-                        : ""
-                    }
-                    <button type="button" class="btn btn-secondary btn-sm" data-action="detail" data-id="${escapeHtml(inc.id)}">Chi tiết</button>
-                  </div>
-                </div>
-              `;
-            })
-            .join("");
-        }
-        }
+       container.innerHTML = filtered
+         .map((inc) => {
+           const st = String(inc.status || "").toUpperCase();
+           const isOpen = st === "OPEN";
+           const canAck = st === "OPEN";
+           const canResolve =
+             st === "OPEN" || st === "ACKNOWLEDGED" || st === "ACKED";
+           const pos = getCoords(inc);
+           const coords = pos
+             ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}`
+             : "Không có tọa độ";
 
+           return `
+             <div class="incident-row ${isOpen ? "is-open" : ""}" data-incident-id="${escapeHtml(inc.id)}">
+               <div class="incident-row-main">
+                 <div class="incident-row-title">
+                   <span>${escapeHtml(formatIncidentType(inc.type))}</span>
+                   ${getStatusBadgeHtml(st)}
+                 </div>
+                 <div class="incident-row-sub">
+                   Thời gian: <strong>${formatDateTime(getIncidentTime(inc))}</strong> • Tọa độ: ${escapeHtml(coords)}
+                 </div>
+               </div>
+               <div class="incident-row-actions">
+                 ${
+                   canAck
+                     ? `<button type="button" class="btn btn-amber btn-sm" data-action="ack" data-id="${escapeHtml(inc.id)}">Xác nhận tin</button>`
+                     : ""
+                 }
+                 ${
+                   canResolve
+                     ? `<button type="button" class="btn btn-emerald btn-sm" data-action="resolve" data-id="${escapeHtml(inc.id)}">Đã xử lý</button>`
+                     : ""
+                 }
+                 <button type="button" class="btn btn-secondary btn-sm" data-action="detail" data-id="${escapeHtml(inc.id)}">Chi tiết</button>
+               </div>
+             </div>
+           `;
+         })
+         .join("");
+     }
         // ========================================================================
         // 8. INTERACTIVE ACTIONS (Commands, Incidents Ack/Resolve/Detail, Contacts)
         // ========================================================================
