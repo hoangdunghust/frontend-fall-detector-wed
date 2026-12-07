@@ -2921,56 +2921,64 @@
             batTagEl.textContent = "--";
           }
 
-          // 4G Signal
-          const sigValEl = document.getElementById("deviceSignalValue");
-          const sigSubEl = document.getElementById("deviceSignalSub");
-          if (signal !== undefined && signal !== null) {
-            if (signal === 99) {
-            sigValEl.textContent = 'Không rõ';
-            sigSubEl.textContent = 'Chưa đo được cường độ sóng';
-            }
-            else if (typeof signal === "number") {
-              sigValEl.textContent =
-                signal < 0 ? `${signal} dBm` : `CSQ ${signal}`;
-              const good = signal < 0 ? signal >= -85 : signal >= 12;
-              sigSubEl.textContent = good ? "Tín hiệu ổn định" : "Tín hiệu yếu";
-            } else {
-              sigValEl.textContent = String(signal);
-              sigSubEl.textContent = "Kết nối thiết bị";
-            }
-          } else {
-            sigValEl.textContent = isOnline ? "4G LTE" : "--";
-            sigSubEl.textContent = isOnline
-              ? "Đã kết nối mạng"
-              : "Chưa có dữ liệu sóng";
-          }
+         // 4G Signal
+       const sigValEl = document.getElementById("deviceSignalValue");
+       const sigSubEl = document.getElementById("deviceSignalSub");
+       if (!isOnline) {
+         sigValEl.textContent = "--";
+         sigSubEl.textContent = "Thiết bị đang ngoại tuyến";
+       } else if (signal !== undefined && signal !== null) {
+         if (signal === 99) {
+           sigValEl.textContent = "Không rõ";
+           sigSubEl.textContent = "Chưa đo được cường độ sóng";
+         } else if (typeof signal === "number") {
+           sigValEl.textContent =
+             signal < 0 ? `${signal} dBm` : `CSQ ${signal}`;
+           const good = signal < 0 ? signal >= -85 : signal >= 12;
+           sigSubEl.textContent = good ? "Tín hiệu ổn định" : "Tín hiệu yếu";
+         } else {
+           sigValEl.textContent = String(signal);
+           sigSubEl.textContent = "Kết nối thiết bị";
+         }
+       } else {
+         sigValEl.textContent = "4G LTE";
+         sigSubEl.textContent = "Đã kết nối mạng";
+       }
 
-          // IMU Sensor
-          const imuBadge = document.getElementById("deviceImuBadge");
-          if (imuOk === true) {
-            imuBadge.className = "badge badge-emerald";
-            imuBadge.innerHTML = '<span class="badge-dot"></span>Hoạt động tốt';
-          } else if (imuOk === false) {
-            imuBadge.className = "badge badge-crimson";
-            imuBadge.innerHTML = '<span class="badge-dot"></span>Lỗi cảm biến';
-          } else {
-            imuBadge.className = "badge badge-slate";
-            imuBadge.innerHTML = '<span class="badge-dot"></span>Chưa xác định';
-          }
+       // IMU Sensor
+       const imuBadge = document.getElementById("deviceImuBadge");
+       if (!isOnline) {
+         imuBadge.className = "badge badge-slate";
+         imuBadge.innerHTML =
+           '<span class="badge-dot"></span>Ngắt kết nối';
+       } else if (imuOk === true) {
+         imuBadge.className = "badge badge-emerald";
+         imuBadge.innerHTML = '<span class="badge-dot"></span>Hoạt động tốt';
+       } else if (imuOk === false) {
+         imuBadge.className = "badge badge-crimson";
+         imuBadge.innerHTML = '<span class="badge-dot"></span>Lỗi cảm biến';
+       } else {
+         imuBadge.className = "badge badge-slate";
+         imuBadge.innerHTML = '<span class="badge-dot"></span>Chưa xác định';
+       }
 
-          // GPS Fix
-          const gpsBadge = document.getElementById("deviceGpsBadge");
-          if (gpsFix === true) {
-            gpsBadge.className = "badge badge-emerald";
-            gpsBadge.innerHTML =
-              '<span class="badge-dot"></span>Đã khóa vệ tinh';
-          } else if (gpsFix === false) {
-            gpsBadge.className = "badge badge-amber";
-            gpsBadge.innerHTML = '<span class="badge-dot"></span>Đang dò GPS';
-          } else {
-            gpsBadge.className = "badge badge-slate";
-            gpsBadge.innerHTML = '<span class="badge-dot"></span>Chưa xác định';
-          }
+       // GPS Fix
+       const gpsBadge = document.getElementById("deviceGpsBadge");
+       if (!isOnline) {
+         gpsBadge.className = "badge badge-slate";
+         gpsBadge.innerHTML =
+           '<span class="badge-dot"></span>Ngắt kết nối';
+       } else if (gpsFix === true) {
+         gpsBadge.className = "badge badge-emerald";
+         gpsBadge.innerHTML =
+           '<span class="badge-dot"></span>Đã khóa vệ tinh';
+       } else if (gpsFix === false) {
+         gpsBadge.className = "badge badge-amber";
+         gpsBadge.innerHTML = '<span class="badge-dot"></span>Đang dò GPS';
+       } else {
+         gpsBadge.className = "badge badge-slate";
+         gpsBadge.innerHTML = '<span class="badge-dot"></span>Chưa xác định';
+       }
 
           // Last Heartbeat
           const hbEl = document.getElementById("deviceHeartbeatText");
