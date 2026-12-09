@@ -3003,135 +3003,180 @@
 ).addTo(state.map);
           state.historyLayer = window.L.layerGroup().addTo(state.map);
         }
+function getLocationTime(p) {
+          if (!p) return null;
+          return pickValidTime(
+            p.receivedAt,
+            p.createdAt,
+            p.updatedAt,
+            p.at,
+            p.timestamp,
+          );
+        }
 
-     function renderLocationPanel() {
-       initLeafletMap();
+        function renderLocationPanel() {
+          initLeafletMap();
 
-       const loc = state.latestLocation;
-       const coordsEl = document.getElementById("latestCoordsText");
-       const subEl = document.getElementById("locationUpdatedSubtitle");
-       const gmapsLink = document.getElementById("googleMapsLink");
+          const loc = state.latestLocation;
+          const coordsEl = document.getElementById("latestCoordsText");
+          const subEl = document.getElementById("locationUpdatedSubtitle");
+          const gmapsLink = document.getElementById("googleMapsLink");
 
-       const validHistory = (state.locationHistory || [])
-         .map((p) => {
-           const c = getCoords(p);
-           return c
-             ? {
-                 lat: c.lat,
-                 lng: c.lng,
-                 time: pickValidTime(p.at, p.timestamp, p.createdAt),
-               }
-             : null;
-         })
-         .filter(Boolean);
+          // 1. Chuẩn hóa và sắp xếp lịch sử tăng dần theo thời gian (cũ -> mới)
+          const validHistory = (state.locationHistory || [])
+            .map((p) => {
+              const c = getCoords(p);
+              return c
+                ? { lat: c.lat, lng: c.lng, time: getLocationTime(p) }
+                : null;
+            })
+            .filter(Boolean)
+            .sort((a, b) => {
+              const ta = a.time ? a.time.getTime() : 0;
+              const tb = b.time ? b.time.getTime() : 0;
+              return ta - tb;
+            });
 
-       const latestCoords = getCoords(loc);
-       const latestTime = loc
-         ? pickValidTime(loc.at, loc.timestamp, loc.createdAt)
-         : null;
+          const latestCoords = getCoords(loc);
+          const latestPoint = latestCoords
+            ? {
+                lat: latestCoords.lat,
+                lng: latestCoords.lng,
+                time: getLocationTime(loc),
+              }
+            : null;
+          const newestHistoryPoint =
+            validHistory.length > 0
+              ? validHistory[validHistory.length - 1]
+              : null;
 
-       const target = latestCoords
-         ? { lat: latestCoords.lat, lng: latestCoords.lng, time: latestTime }
-         : validHistory[validHistory.length - 1] || null;
+          // 2. Luôn chọn điểm có thời gian mới hơn giữa /location và /locations
+          let target = latestPoint;
+          if (!target) {
+            target = newestHistoryPoint;
+          } else if (newestHistoryPoint) {
+            const tLatest = target.time ? target.time.getTime() : 0;
+            const tHist = newestHistoryPoint.time
+              ? newestHistoryPoint.time.getTime()
+              : 0;
+            if (tHist > tLatest) {
+              target = newestHistoryPoint;
+            }
+          }
 
-       if (state.map && state.historyLayer) {
-         state.historyLayer.clearLayers();
-         if (state.latestMarker) {
-           state.map.removeLayer(state.latestMarker);
-           state.latestMarker = null;
-         }
+          // 3. Chỉ vẽ lộ trình các điểm trong 24 giờ gần nhất tính từ target
+          const MAX_ROUTE_AGE_MS = 24 * 60 * 60 * 1000;
+          const refMs = target && target.time ? target.time.getTime() : Date.now();
+          const routePoints = validHistory.filter((p) => {
+            if (!p.time) return false;
+            return Math.abs(refMs - p.time.getTime()) <= MAX_ROUTE_AGE_MS;
+          });
 
-         if (validHistory.length > 1) {
-           const latLngs = validHistory.map((p) => [p.lat, p.lng]);
-           window.L.polyline(latLngs, {
-             color: "#0284c7",
-             weight: 3.5,
-             opacity: 0.75,
-             dashArray: "6, 6",
-           }).addTo(state.historyLayer);
+          if (state.map && state.historyLayer) {
+            state.historyLayer.clearLayers();
+            if (state.latestMarker) {
+              state.map.removeLayer(state.latestMarker);
+              state.latestMarker = null;
+            }
 
-           validHistory.slice(0, -1).forEach((pt, i) => {
-             window.L.circleMarker([pt.lat, pt.lng], {
-               radius: 5,
-               color: "#0369a1",
-               fillColor: "#38bdf8",
-               fillOpacity: 0.9,
-               weight: 2,
-             })
-               .bindPopup(
-                 `Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.time)}`,
-               )
-               .addTo(state.historyLayer);
-           });
-         }
+            if (routePoints.length > 1) {
+              const latLngs = routePoints.map((p) => [p.lat, p.lng]);
+              window.L.polyline(latLngs, {
+                color: "#0284c7",
+                weight: 3.5,
+                opacity: 0.75,
+                dashArray: "6, 6",
+              }).addTo(state.historyLayer);
 
-         if (target) {
-           const pos = [target.lat, target.lng];
-           state.latestMarker = window.L.marker(pos)
-             .addTo(state.map)
-             .bindPopup(
-               `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.time)}`,
-             );
-           state.map.setView(pos, 16);
-         }
-       }
+              routePoints.forEach((pt, i) => {
+                // Không vẽ chấm tròn đè ngay dưới vị trí ghim hiện tại
+                const sameAsTarget =
+                  target &&
+                  Math.abs(pt.lat - target.lat) < 1e-6 &&
+                  Math.abs(pt.lng - target.lng) < 1e-6;
+                if (sameAsTarget && i === routePoints.length - 1) return;
 
-       if (target) {
-         const latStr = target.lat.toFixed(6);
-         const lngStr = target.lng.toFixed(6);
-         coordsEl.textContent = `${latStr}, ${lngStr}`;
-         subEl.textContent = `Cập nhật ${formatRelativeTime(target.time)}`;
-         gmapsLink.href = `https://www.google.com/maps?q=${latStr},${lngStr}`;
-       } else {
-         coordsEl.textContent = "Chưa có tọa độ GPS";
-         subEl.textContent =
-           'Bấm "Cập nhật vị trí ngay" để yêu cầu thiết bị gửi tọa độ';
-         gmapsLink.href = "https://www.google.com/maps";
-       }
+                window.L.circleMarker([pt.lat, pt.lng], {
+                  radius: 5,
+                  color: "#0369a1",
+                  fillColor: "#38bdf8",
+                  fillOpacity: 0.9,
+                  weight: 2,
+                })
+                  .bindPopup(
+                    `Điểm lịch sử #${i + 1}<br>${formatDateTime(pt.time)}`,
+                  )
+                  .addTo(state.historyLayer);
+              });
+            }
 
-       // Render recent commands
-       const cmdContainer = document.getElementById("commandsListContainer");
-       if (!state.commands || state.commands.length === 0) {
-         cmdContainer.innerHTML =
-           '<div class="empty-state" style="padding: 12px;">Chưa có lệnh điều khiển nào được gửi</div>';
-         return;
-       }
+            if (target) {
+              const pos = [target.lat, target.lng];
+              state.latestMarker = window.L.marker(pos)
+                .addTo(state.map)
+                .bindPopup(
+                  `<strong>Vị trí hiện tại của thiết bị</strong><br>Tọa độ: ${target.lat.toFixed(6)}, ${target.lng.toFixed(6)}<br>Cập nhật: ${formatDateTime(target.time)}`,
+                );
+              state.map.setView(pos, 16);
+            }
+          }
 
-       cmdContainer.innerHTML = state.commands
-         .slice(0, 5)
-         .map((cmd) => {
-           const st = String(cmd.status || "PENDING").toUpperCase();
-           let badgeCls = "badge-amber";
-           if (
-             st === "OK" ||
-             st === "COMPLETED" ||
-             st === "ACKED" ||
-             st === "SUCCESS"
-           )
-             badgeCls = "badge-emerald";
-           if (st === "EXPIRED" || st === "FAILED" || st === "TIMEOUT")
-             badgeCls = "badge-crimson";
+          if (target) {
+            const latStr = target.lat.toFixed(6);
+            const lngStr = target.lng.toFixed(6);
+            coordsEl.textContent = `${latStr}, ${lngStr}`;
+            subEl.textContent = `Cập nhật ${formatRelativeTime(target.time)}`;
+            gmapsLink.href = `https://www.google.com/maps?q=${latStr},${lngStr}`;
+          } else {
+            coordsEl.textContent = "Chưa có tọa độ GPS";
+            subEl.textContent =
+              'Bấm "Cập nhật vị trí ngay" để yêu cầu thiết bị gửi tọa độ';
+            gmapsLink.href = "https://www.google.com/maps";
+          }
 
-           const act = String(cmd.action || "").toUpperCase();
-           const label =
-             act === "REQUEST_LOCATION"
-               ? "Yêu cầu cập nhật vị trí GPS"
-               : act === "REBOOT"
-                 ? "Khởi động lại thiết bị"
-                 : escapeHtml(cmd.action || "Lệnh hệ thống");
+          // Render recent commands
+          const cmdContainer = document.getElementById("commandsListContainer");
+          if (!state.commands || state.commands.length === 0) {
+            cmdContainer.innerHTML =
+              '<div class="empty-state" style="padding: 12px;">Chưa có lệnh điều khiển nào được gửi</div>';
+            return;
+          }
 
-           return `
-             <div class="command-item">
-               <div>
-                 <strong>${label}</strong>
-                 <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmd.createdAt)}</div>
-               </div>
-               <span class="badge ${badgeCls}"><span class="badge-dot"></span>${escapeHtml(st)}</span>
-             </div>
-           `;
-         })
-         .join("");
-     }
+          cmdContainer.innerHTML = state.commands
+            .slice(0, 5)
+            .map((cmd) => {
+              const st = String(cmd.status || "PENDING").toUpperCase();
+              let badgeCls = "badge-amber";
+              if (
+                st === "OK" ||
+                st === "COMPLETED" ||
+                st === "ACKED" ||
+                st === "SUCCESS"
+              )
+                badgeCls = "badge-emerald";
+              if (st === "EXPIRED" || st === "FAILED" || st === "TIMEOUT")
+                badgeCls = "badge-crimson";
+
+              const act = String(cmd.action || "").toUpperCase();
+              const label =
+                act === "REQUEST_LOCATION"
+                  ? "Yêu cầu cập nhật vị trí GPS"
+                  : act === "REBOOT"
+                    ? "Khởi động lại thiết bị"
+                    : escapeHtml(cmd.action || "Lệnh hệ thống");
+
+              return `
+                <div class="command-item">
+                  <div>
+                    <strong>${label}</strong>
+                    <div style="font-size: 0.75rem; color: var(--text-muted);">${formatDateTime(cmd.createdAt)}</div>
+                  </div>
+                  <span class="badge ${badgeCls}"><span class="badge-dot"></span>${escapeHtml(st)}</span>
+                </div>
+              `;
+            })
+            .join("");
+        }
 
      // --- Emergency Alert Banner (OPEN Incidents) ---
      function renderEmergencyBanner() {
